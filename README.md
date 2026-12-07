@@ -27,6 +27,8 @@ bash install.sh
 
 ```
 
+### OR
+
 
 ### 1. Update Termux
 
@@ -61,7 +63,7 @@ termux-setup-storage
 ## Clone This Project
 
 ```bash
-cd ~
+cd
 git clone https://github.com/Errorking404/apkdecoder.git
 cd apkdecoder
 ```
@@ -202,5 +204,5 @@ Do not use extracted keys for illegal use.
 
 ## Credits
 
-Made for Termux users.
-Banner by figlet + lolcat.
+Made with ❤️ by Errorking404
+
