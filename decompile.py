@@ -81,7 +81,9 @@ def decompile_one(apk_path):
         return
 
     # 5. ZIP - Timeout + Retry, ID zinda hai to haar mat maano
-    out = os.path.join(os.path.dirname(apk_path) or ".", server_name + "_Decompiler.zip")
+    OUTPUT_DIR = os.path.join(os.path.dirname(apk_path) or ".", "OUTPUT")
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    out = os.path.join(OUTPUT_DIR, server_name + "_Decompiler.zip")
     for attempt in range(1, 6):
         print(f"[*] ZIP try {attempt}/5 - {server_name} - timeout 30 sec wait...")
         token = str(int(time.time()*1000))
@@ -114,6 +116,27 @@ def decompile_one(apk_path):
             print(f"[!] ZIP sirf {sz} byte - khaali hai, ID zinda hai is liye 15 sec ruk ke dobara try {attempt}/5...")
             time.sleep(15); continue
         print(f"[✅] Ho gaya -> {out} ({sz/1024:.1f} KB)")
+
+        # 6. UNZIP
+        extract_dir = os.path.join(OUTPUT_DIR, server_name + "_extracted")
+        os.makedirs(extract_dir, exist_ok=True)
+        print(f"📦 Unzipping -> {extract_dir} ...")
+        try:
+            with zipfile.ZipFile(out, 'r') as z:
+                z.extractall(extract_dir)
+            print(f"[✅] Unzip ho gaya -> {extract_dir}")
+        except Exception as e:
+            print(f"❌ Unzip fail: {e}")
+            return
+
+        # 7. SEARCH LINKS & APIs
+        print("\n" + "="*55)
+        print("🔍 Searching all links and APIs...")
+        print("="*55 + "\n")
+        try:
+            subprocess.run([sys.executable, "search.py", "api_key"], cwd=extract_dir)
+        except Exception as e:
+            print(f"❌ search.py fail: {e}")
         return
     print(f"❌ 5 dafa try kiya, ZIP abhi bhi khaali hai. ID: {apk_id}")
     return
