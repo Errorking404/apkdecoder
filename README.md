@@ -19,127 +19,170 @@ No more manual searching. No more junk from .so files.
 - Python 3
 - Internet connection
 
-## Installation - From Zero
+## Installation - 
+
+## Just one cmd
+```
+bash install.sh
+
+```
+
 
 ### 1. Update Termux
 
-    apt update && apt upgrade -y
+```bash
+apt update && apt upgrade -y
+```
 
 ### 2. Install Python + Tools
 
-    pkg install -y python git figlet ruby
+```bash
+pkg install -y python git figlet ruby
+```
 
 ### 3. Install Lolcat (Rainbow Banner)
 
-    gem install lolcat
+```bash
+gem install lolcat
+```
 
 ### 4. Install Python Libraries
 
-    pip install requests beautifulsoup4 tqdm
+```bash
+pip install requests beautifulsoup4 tqdm
+```
 
 ### 5. Allow Storage Access
 
-    termux-setup-storage
+```bash
+termux-setup-storage
+```
 
 ## Clone This Project
 
-    cd ~
-    git clone https://github.com/YOUR-USERNAME/apkdecoder.git
-    cd apkdecoder
-
-Replace YOUR-USERNAME with your GitHub username.
-
-If you don't have git yet:
-
-    pkg install -y git
+```bash
+cd ~
+git clone https://github.com/Errorking404/apkdecoder.git
+cd apkdecoder
+```
 
 ## How To Run
 
 ### Option 1 - Single APK
 
-    python decompile.py
+```bash
+python decompile.py
+```
 
 When it asks:
 
-    Enter APK path (example /sdcard/test.apk):
+```
+Enter APK path (example /sdcard/test.apk):
+```
 
 Paste your APK path, example:
 
-    /sdcard/TESTAPK/fak/fak.apk
+```bash
+/sdcard/TESTAPK/fak/fak.apk
+```
 
 ### Option 2 - Whole Folder (All APKs)
 
-    python decompile.py
+```bash
+python decompile.py
+```
 
 Then enter folder path:
 
-    /sdcard/TESTAPK/fak
+```bash
+/sdcard/TESTAPK/fak
+```
 
 It will decompile all APKs in that folder using threads.
 
 ### Option 3 - Only Search (If Already Decompiled)
 
-    python search.py
+```bash
+python search.py
+```
 
 Then enter decompiled folder:
 
-    /sdcard/TESTAPK/fak/fak.apk_Decompiler
+```bash
+/sdcard/TESTAPK/fak/fak.apk_Decompiler
+```
 
 ## Output
 
 After it finishes, you will get:
 
-    OUTPUT/
-      fak.apk_Decompiler.zip
-      fak.apk_Decompiler_extracted/
+```
+OUTPUT/
+  fak.apk_Decompiler.zip
+  fak.apk_Decompiler_extracted/
 
-    fak.apk_Decompiler.txt  <-- FINAL RESULT
+fak.apk_Decompiler.txt  <-- FINAL RESULT
+```
 
 Open the .txt file:
 
-    cat fak.apk_Decompiler.txt
+```bash
+cat fak.apk_Decompiler.txt
+```
 
 Example inside:
 
-    Folder: /sdcard/TESTAPK/fak/fak.apk_Decompiler
-    Files checked: 1240
-    Total Links: 23
-    Total APIs: 2
+```
+Folder: /sdcard/TESTAPK/fak/fak.apk_Decompiler
+Files checked: 1240
+Total Links: 23
+Total APIs: 2
 
-    --- LINKS (23) ---
-    https://www.youtube.com
-    https://*.googlevideo.com
-    https://api.example.com/v1/login
+--- LINKS (23) ---
+https://www.youtube.com
+https://*.googlevideo.com
+https://api.example.com/v1/login
 
-    --- APIS / KEYS (2) ---
-    [API_KEY] ... :: api_key = "AIza..."
+--- APIS / KEYS (2) ---
+[API_KEY] ... :: api_key = "AIza..."
+```
 
 ## Project Structure
 
-    apkdecoder/
-    ├── decompile.py      # Main - Download + Unzip + Auto Search
-    ├── search.py         # Search Links + APIs in decompiled folder
-    ├── README.md         # This file
-    └── OUTPUT/           # Downloaded ZIPs go here (auto-created)
+```
+apkdecoder/
+├── decompile.py      # Main - Download + Unzip + Auto Search
+├── search.py         # Search Links + APIs in decompiled folder
+├── README.md         # This file
+└── OUTPUT/           # Downloaded ZIPs go here (auto-created)
+```
 
 ## Troubleshooting
 
 ### figlet: command not found
 
-    pkg install -y figlet
+```bash
+pkg install -y figlet
+```
 
 ### lolcat: command not found
 
-    pkg install -y ruby
-    gem install lolcat
+```bash
+pkg install -y ruby
+gem install lolcat
+```
 
 ### No module named requests
 
-    pip install requests beautifulsoup4 tqdm
+```bash
+pip install requests beautifulsoup4 tqdm
+```
 
 ### Permission denied / Storage
 
-    termux-setup-storage
+```bash
+termux-setup-storage
+```
 
 Then use /sdcard/... path.
 
@@ -150,8 +193,6 @@ Decompiler site is down or changed. Wait 5 minutes and try again.
 ### ZIP still empty
 
 Server is busy. The script retries 5 times automatically. Try again after some time.
-## Push To GitHub cd 
-
 
 ## Disclaimer
 
