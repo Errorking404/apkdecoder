@@ -1,4 +1,4 @@
-import os, pathlib, sys, re
+import os, pathlib, sys, re, shutil
 
 GREEN = "\033[1;32m"
 CYAN = "\033[1;36m"
@@ -6,29 +6,32 @@ YELLOW = "\033[1;33m"
 PURPLE = "\033[1;35m"
 RST = "\033[0m"
 
-print(f"{PURPLE}{'='*60}{RST}")
-print(f"{GREEN}  SUPER SEARCHER v3 - CLEAN  {RST}")
-print(f"{PURPLE}{'='*60}{RST}")
+def banner(text):
+    if shutil.which("figlet") and shutil.which("lolcat"):
+        os.system(f"figlet -f standard '{text}' | lolcat")
+    elif shutil.which("figlet"):
+        os.system(f"figlet -f standard '{text}'")
+    else:
+        print("\n" + "="*60)
+        print(f"  {text}")
+        print("="*60 + "\n")
 
-# ===== 1. INPUT =====
+banner("SUPER SEARCHER")
+
 folder_input = input("ENTER FOLDER PATH: ").strip().strip('"').strip("'")
 start = pathlib.Path(folder_input)
 
 if not start.exists():
-    print(f"[!] Folder nahi mila: {start}")
+    print(f"[!] Folder not found: {start}")
     sys.exit(1)
 
-# Output file ka naam = folder ka naam
 folder_name = start.name
 out_file = pathlib.Path(f"{folder_name}.txt")
 print(f"{CYAN}Output file: {out_file}{RST}\n")
 
-# ===== 2. SIRF YE FILES SCAN HONGE =====
 ALLOWED = {".java", ".kt", ".xml", ".json", ".txt", ".smali", ".js", ".gradle", ".properties", ".yml", ".yaml", ".cfg", ".ini", ".kts"}
-
-# Ye folders skip - Google / Chromium / Kotlin ka kachra nahi chahiye
 SKIP_DIR = {".git", "__pycache__", "node_modules", ".temp", "OUTPUT", "build"}
-SKIP_PATH_PARTS = ["/com/google/", "/org/chromium/", "/kotlin/", "/androidx/", "/com/android/", "/org/apache/", "/com/facebook/"]
+SKIP_PATH_PARTS = ["/com/google/", "/org/chromium/", "/kotlin/", "/androidx/", "/com/android/", "/org/apache/"]
 
 def should_skip(path_str):
     for part in SKIP_PATH_PARTS:
@@ -36,7 +39,6 @@ def should_skip(path_str):
             return True
     return False
 
-# ===== 3. SAAAF PATTERNS =====
 API_PATTERNS = {
     "API_KEY": r'''(?i)(api[_-]?key|apikey)\s*[:=]\s*["']([A-Za-z0-9_.-]{16,})''',
     "SECRET": r'''(?i)(client_secret|secret_key)\s*[:=]\s*["']([A-Za-z0-9_.-]{12,})''',
@@ -69,7 +71,6 @@ for root, dirs, files in os.walk(start):
             continue
         if fpath.name == "search.py":
             continue
-
         files_checked += 1
         try:
             if fpath.stat().st_size > 5_000_000:
@@ -77,18 +78,16 @@ for root, dirs, files in os.walk(start):
             text = fpath.read_text(encoding="utf-8", errors="ignore")
         except:
             continue
-
         for name, pat in LINK_PATTERNS.items():
             for m in re.finditer(pat, text):
                 url = m.group(0).strip().rstrip(".,;")
                 if len(url) < 12:
                     continue
-                if any(x in url.lower() for x in ["w3.org", "schemas.", "example.com", "localhost", "127.0.0.1", "www.w3.org", "apache.org", "android.com", "google.com/schemas"]):
+                if any(x in url.lower() for x in ["w3.org", "schemas.", "example.com", "localhost", "127.0.0.1", "apache.org", "android.com"]):
                     continue
                 if url not in links_found:
                     links_found.add(url)
                     print(f"{CYAN}[LINK] {RST}{url} {YELLOW}<- {fpath.name}{RST}")
-
         for name, pat in API_PATTERNS.items():
             for m in re.finditer(pat, text):
                 val = m.group(0).strip()[:250]
@@ -99,7 +98,6 @@ for root, dirs, files in os.walk(start):
                     apis_found.add(entry)
                     print(f"{GREEN}[API] {RST}{val[:150]} {YELLOW}<- {fpath.name}{RST}")
 
-# ===== 4. EK HI FILE ME SAVE - FOLDER NAME.txt =====
 with open(out_file, "w", encoding="utf-8") as f:
     f.write(f"Folder: {start}\n")
     f.write(f"Files checked: {files_checked}\n")

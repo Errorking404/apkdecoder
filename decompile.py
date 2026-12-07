@@ -1,9 +1,30 @@
-import requests, os, re, time
+import requests, os, re, time, sys, subprocess, shutil, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from tqdm import tqdm
 from bs4 import BeautifulSoup
 
 BASE = "https://www.decompiler.com"
+
+# ============ COOL BANNER ============
+def ensure_banner_tools():
+    # Auto-install figlet + lolcat if missing
+    if shutil.which("figlet") is None:
+        print("[*] Installing figlet...")
+        os.system("pkg install -y figlet > /dev/null 2>&1")
+    if shutil.which("lolcat") is None:
+        print("[*] Installing lolcat...")
+        os.system("pkg install -y ruby > /dev/null 2>&1; gem install lolcat > /dev/null 2>&1")
+
+def banner(text):
+    ensure_banner_tools()
+    if shutil.which("figlet") and shutil.which("lolcat"):
+        os.system(f"figlet -f standard '{text}' | lolcat")
+    elif shutil.which("figlet"):
+        os.system(f"figlet -f standard '{text}'")
+    else:
+        print("\n" + "="*60)
+        print(f"  {text}")
+        print("="*60 + "\n")
 
 def get_csrf(html):
     soup = BeautifulSoup(html, "html.parser")
@@ -13,9 +34,10 @@ def get_csrf(html):
 def decompile_one(apk_path):
     apk_path = apk_path.strip().strip('"').strip("'")
     if not os.path.exists(apk_path):
-        print(f"❌ Nahi mili: {apk_path}"); return
+        print(f"[-] Not found: {apk_path}")
+        return
     name = os.path.basename(apk_path)
-    print(f"\n[+] {name} shuru...")
+    print(f"\n[+] Starting: {name} ...")
     s = requests.Session()
     s.headers.update({"User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"})
 
@@ -23,10 +45,11 @@ def decompile_one(apk_path):
     html = s.get(BASE + "/", timeout=30).text
     csrf = get_csrf(html)
     if not csrf:
-        print(f"❌ Token nahi mila"); return
+        print("[-] Token not found")
+        return
 
-    # 2. Upload - Dropzone jaisa EXACT
-    print(f"⬆️ Upload: {name} ({os.path.getsize(apk_path)/1024/1024:.2f} MB)")
+    # 2. Upload
+    print(f"[UPLOAD] {name} ({os.path.getsize(apk_path)/1024/1024:.2f} MB)")
     headers = {
         "Accept": "application/json",
         "Cache-Control": "no-cache",
@@ -38,13 +61,14 @@ def decompile_one(apk_path):
         r = s.post(BASE + "/upload", data={"csrfToken": csrf}, files={"file": (name, f, "application/vnd.android.package-archive")}, headers=headers, timeout=120)
 
     result_url = r.text.strip().strip('"')
-    print(f"[*] Upload jawab: {result_url[:150]}")
+    print(f"[*] Upload response: {result_url[:150]}")
     if "/error" in result_url or "/error" in r.url:
-        print(f"❌ Upload fail, /error aaya"); return
+        print("[-] Upload failed, /error returned")
+        return
     if not result_url.startswith("http"):
         result_url = BASE + result_url if result_url.startswith("/") else BASE + "/" + result_url
 
-    # 3. ID + ZIP csrf - BeautifulSoup se
+    # 3. ID + ZIP csrf
     html2 = s.get(result_url, timeout=30).text
     soup2 = BeautifulSoup(html2, "html.parser")
     form = soup2.find("form", {"id": "download_zip_form"})
@@ -56,15 +80,15 @@ def decompile_one(apk_path):
         m = re.search(r'/zip/([a-f0-9]+)/', html2)
         apk_id = m.group(1) if m else None
     if not apk_id:
-        print(f"❌ ID nahi mila. Page: {soup2.get_text(' ', strip=True)[:300]}"); return
+        print(f"[-] ID not found. Page: {soup2.get_text(' ', strip=True)[:300]}")
+        return
     csrf2 = get_csrf(html2) or csrf
-    # Server wala naam - yehi ZIP ke liye chahiye, local naam nahi
     server_name = result_url.rstrip("/").split("/")[-1]
-    print(f"[*] Server pe naam: {server_name} | Tera naam: {name}")
+    print(f"[*] Server name: {server_name} | Your name: {name}")
     print(f"[*] ID: {apk_id}")
 
-    # 4. Wait - JAB TAK 1 NA AAYE, ZIP MAT LO
-    print(f"[*] Decompile ho raha hai...")
+    # 4. Wait until ready
+    print("[*] Decompiling...")
     ready = False
     for i in range(60):
         try:
@@ -77,73 +101,74 @@ def decompile_one(apk_path):
             break
         time.sleep(3)
     if not ready:
-        print(f"❌ Abhi tak zipping nahi hui, 3 min ho gaye. Thodi der baad dobara try karo, ID: {apk_id}")
+        print(f"[-] Still not zipped after 3 min. Try again later, ID: {apk_id}")
         return
 
-    # 5. ZIP - Timeout + Retry, ID zinda hai to haar mat maano
+    # 5. ZIP Download
     OUTPUT_DIR = os.path.join(os.path.dirname(apk_path) or ".", "OUTPUT")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     out = os.path.join(OUTPUT_DIR, server_name + "_Decompiler.zip")
     for attempt in range(1, 6):
-        print(f"[*] ZIP try {attempt}/5 - {server_name} - timeout 30 sec wait...")
+        print(f"[*] ZIP try {attempt}/5 - {server_name}")
         token = str(int(time.time()*1000))
         z_headers = {"Accept": "*/*", "Referer": result_url, "Origin": BASE}
         try:
             z = s.post(f"{BASE}/zip/{apk_id}/{server_name}", data={"csrfToken": csrf2, "download_token_value_name": token}, headers=z_headers, stream=True, timeout=120)
         except Exception as e:
-            print(f"[!] ZIP try {attempt} timeout/error: {e}, 10 sec ruk ke dobara...")
+            print(f"[!] ZIP try {attempt} error: {e}, retry in 10s...")
             time.sleep(10); continue
         print(f"[*] ZIP HTTP: {z.status_code}, Type: {z.headers.get('Content-Type')}, Len: {z.headers.get('Content-Length')}")
         if z.status_code != 200:
             time.sleep(10); continue
         if "text/html" in z.headers.get('Content-Type',''):
-            print(f"❌ HTML aaya, 10 sec wait..."); time.sleep(10); continue
+            print("[-] HTML returned, waiting 10s...")
+            time.sleep(10); continue
         total = int(z.headers.get('Content-Length', 0))
         first = True
         ok = True
-        with open(out, 'wb') as f, tqdm(total=total, unit='B', unit_scale=True, desc=f"⬇️ {server_name} try {attempt}") as bar:
+        with open(out, 'wb') as f, tqdm(total=total, unit='B', unit_scale=True, desc=f"Downloading {server_name} try {attempt}") as bar:
             for chunk in z.iter_content(8192):
                 if not chunk: continue
                 if first:
                     first = False
                     if chunk[:2] != b'PK':
-                        print(f"❌ Ye ZIP nahi hai: {chunk[:200]}"); ok=False; break
+                        print(f"[-] Not a ZIP: {chunk[:200]}")
+                        ok=False; break
                 f.write(chunk); bar.update(len(chunk))
         if not ok:
             time.sleep(10); continue
         sz = os.path.getsize(out)
         if sz < 1000:
-            print(f"[!] ZIP sirf {sz} byte - khaali hai, ID zinda hai is liye 15 sec ruk ke dobara try {attempt}/5...")
+            print(f"[!] ZIP only {sz} bytes - empty, retry in 15s...")
             time.sleep(15); continue
-        print(f"[✅] Ho gaya -> {out} ({sz/1024:.1f} KB)")
+        print(f"[SUCCESS] Done -> {out} ({sz/1024:.1f} KB)")
 
         # 6. UNZIP
         extract_dir = os.path.join(OUTPUT_DIR, server_name + "_extracted")
         os.makedirs(extract_dir, exist_ok=True)
-        print(f"📦 Unzipping -> {extract_dir} ...")
+        print(f"[UNZIP] Extracting -> {extract_dir} ...")
         try:
-            with zipfile.ZipFile(out, 'r') as z:
-                z.extractall(extract_dir)
-            print(f"[✅] Unzip ho gaya -> {extract_dir}")
+            with zipfile.ZipFile(out, 'r') as zf:
+                zf.extractall(extract_dir)
+            print(f"[SUCCESS] Unzipped -> {extract_dir}")
         except Exception as e:
-            print(f"❌ Unzip fail: {e}")
+            print(f"[-] Unzip failed: {e}")
             return
 
-        # 7. SEARCH LINKS & APIs
+        # 7. SEARCH
         print("\n" + "="*55)
-        print("🔍 Searching all links and APIs...")
+        print("Searching links and APIs...")
         print("="*55 + "\n")
         try:
-            subprocess.run([sys.executable, "search.py", "api_key"], cwd=extract_dir)
+            subprocess.run([sys.executable, "search.py"], cwd=extract_dir)
         except Exception as e:
-            print(f"❌ search.py fail: {e}")
+            print(f"[-] search.py failed: {e}")
         return
-    print(f"❌ 5 dafa try kiya, ZIP abhi bhi khaali hai. ID: {apk_id}")
-    return
-    # retry loop upar hi handle kar lega
+    print(f"[-] Tried 5 times, ZIP still empty. ID: {apk_id}")
 
 if __name__ == "__main__":
-    inp = input("\nAPK ka path daalo (example /sdcard/test.apk): ").strip()
+    banner("APK DECOMPILER")
+    inp = input("\nEnter APK path (example /sdcard/test.apk): ").strip()
     files = []
     if os.path.isdir(inp):
         files = [os.path.join(inp, f) for f in os.listdir(inp) if f.lower().endswith(".apk")]
@@ -152,7 +177,8 @@ if __name__ == "__main__":
     if len(files) == 1:
         decompile_one(files[0])
     elif len(files) > 1:
-        print(f"[*] Total {len(files)} file(s) - Threads se...")
+        print(f"[*] Total {len(files)} file(s) - Using threads...")
         with ThreadPoolExecutor(max_workers=5) as ex:
             ex.map(decompile_one, files)
-    print("\n🎉 Sab ho gaya!")
+    banner("DONE")
+    print("\nAll done!")
