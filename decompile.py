@@ -2,18 +2,18 @@ import requests, os, re, time, sys, subprocess, shutil, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from tqdm import tqdm
 from bs4 import BeautifulSoup
+from requests_toolbelt import MultipartEncoder, MultipartEncoderMonitor
 
 BASE = "https://www.decompiler.com"
-
 # ============ COOL BANNER ============
 def ensure_banner_tools():
     # Auto-install figlet + lolcat if missing
     if shutil.which("figlet") is None:
         print("[*] Installing figlet...")
         os.system("pkg install -y figlet > /dev/null 2>&1")
-    if shutil.which("lolcat") is None:
-        print("[*] Installing lolcat...")
-        os.system("pkg install -y ruby > /dev/null 2>&1; gem install lolcat > /dev/null 2>&1")
+    #if shutil.which("lolcat") is None:
+        #print("[*] Installing lolcat...")
+        #os.system("pkg install -y ruby > /dev/null 2>&1; gem install lolcat > /dev/null 2>&1")
 
 def banner(text):
     ensure_banner_tools()
@@ -48,7 +48,7 @@ def decompile_one(apk_path):
         print("[-] Token not found")
         return
 
-    # 2. Upload
+    # 2. Upload - WITH PROGRESS BAR
     print(f"[UPLOAD] {name} ({os.path.getsize(apk_path)/1024/1024:.2f} MB)")
     headers = {
         "Accept": "application/json",
@@ -58,7 +58,18 @@ def decompile_one(apk_path):
         "Origin": BASE,
     }
     with open(apk_path, 'rb') as f:
-        r = s.post(BASE + "/upload", data={"csrfToken": csrf}, files={"file": (name, f, "application/vnd.android.package-archive")}, headers=headers, timeout=120)
+        encoder = MultipartEncoder(
+            fields={
+                "csrfToken": csrf,
+                "file": (name, f, "application/vnd.android.package-archive")
+            }
+        )
+        bar = tqdm(total=encoder.len, unit='B', unit_scale=True, unit_divisor=1024, desc=f"Uploading {name}")
+        monitor = MultipartEncoderMonitor(encoder, lambda m: bar.update(m.bytes_read - bar.n))
+        upload_headers = dict(headers)
+        upload_headers['Content-Type'] = monitor.content_type
+        r = s.post(BASE + "/upload", data=monitor, headers=upload_headers, timeout=9000)
+        bar.close()
 
     result_url = r.text.strip().strip('"')
     print(f"[*] Upload response: {result_url[:150]}")
@@ -113,7 +124,7 @@ def decompile_one(apk_path):
         token = str(int(time.time()*1000))
         z_headers = {"Accept": "*/*", "Referer": result_url, "Origin": BASE}
         try:
-            z = s.post(f"{BASE}/zip/{apk_id}/{server_name}", data={"csrfToken": csrf2, "download_token_value_name": token}, headers=z_headers, stream=True, timeout=120)
+            z = s.post(f"{BASE}/zip/{apk_id}/{server_name}", data={"csrfToken": csrf2, "download_token_value_name": token}, headers=z_headers, stream=True, timeout=90000)
         except Exception as e:
             print(f"[!] ZIP try {attempt} error: {e}, retry in 10s...")
             time.sleep(10); continue
@@ -160,7 +171,8 @@ def decompile_one(apk_path):
         print("Searching links and APIs...")
         print("="*55 + "\n")
         try:
-            subprocess.run([sys.executable, "search.py"], cwd=extract_dir)
+            search_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "search.py")
+            subprocess.run([sys.executable, search_script], cwd=extract_dir)
         except Exception as e:
             print(f"[-] search.py failed: {e}")
         return
